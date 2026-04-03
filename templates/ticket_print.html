@@ -1,0 +1,76 @@
+<!-- Programador: Oscar Amaya Romero -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Ticket #{{ venta[0] }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; width: 80mm; margin: 0 auto; padding: 10px; font-size: 12px; }
+        .text-center { text-align: center; }
+        .bold { font-weight: bold; }
+        .linea { border-top: 1px dashed #000; margin: 5px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        .total-row { display: flex; justify-content: space-between; padding: 2px 0; }
+        .copia-etiqueta { font-size: 10px; margin-bottom: 4px; font-weight: bold; }
+        @media print { body { width: 80mm; } .no-print { display: none; } .copia-separador { page-break-before: always; } }
+    </style>
+</head>
+<body onload="window.print()">
+    {% for i in range(copias|default(1)) %}
+    {% if i > 0 %}<div class="copia-separador"></div>{% endif %}
+    {% if (copias|default(1)) > 1 %}<div class="text-center copia-etiqueta">{% if i == 0 %}— COPIA CLIENTE —{% else %}— COPIA ESTABLECIMIENTO —{% endif %}</div>{% endif %}
+    <div class="text-center">
+        <h3 class="bold">{{ empresa[1] if empresa else 'Empresa' }}</h3>
+        <p>NIT: {{ (empresa[2] if empresa else '') or '—' }} | NRC: {{ (empresa[3] if empresa else '') or '—' }}</p>
+        <p>{{ (empresa[5] if empresa else '') or '' }}</p>
+        <div class="linea"></div>
+        <p class="bold">TICKET / COMPROBANTE #{{ venta[0] }}</p>
+        <p>FECHA: {{ venta[1] }}</p>
+        {% if estado_dte is defined and estado_dte in ('CONTINGENCIA', 'PENDIENTE_TRANSMISION') %}
+        <div style="background:#fff3cd;border:2px solid #856404;padding:4px;margin:4px 0;text-align:center;font-weight:bold;font-size:10px;">
+            DOCUMENTO EN CONTINGENCIA — PENDIENTE MH
+        </div>
+        {% endif %}
+        {% if codigo_generacion is defined and codigo_generacion and codigo_generacion != '—' %}
+        <div class="linea"></div>
+        <div style="font-size:9px;text-align:left;margin-top:4px;font-family:system-ui,sans-serif;">
+            <div><strong>Cód. generación (MH):</strong> {{ codigo_generacion }}</div>
+            {% if numero_control is defined %}<div><strong>N° control:</strong> {{ numero_control }}</div>{% endif %}
+            {% if sello_recepcion_texto is defined %}<div><strong>Sello recepción:</strong> {{ sello_recepcion_texto }}</div>{% endif %}
+        </div>
+        {% if qr_base64 %}
+        <div class="text-center" style="margin:6px 0;"><img src="{{ qr_base64 }}" alt="QR DTE" style="max-width:120px;height:auto;"></div>
+        {% endif %}
+        {% endif %}
+        {% if venta|length > 6 and (venta[6] or venta[3]) %}
+        <p>Cliente: {{ venta[8] if venta|length > 8 else venta[3] }}</p>
+        {% if venta[6] %}<p>Doc.: {{ venta[6] }}{% if venta|length > 7 and venta[7] %} ({{ venta[7] }}){% endif %}</p>{% endif %}
+        {% endif %}
+    </div>
+    <table>
+        <thead>
+            <tr><th align="left">CANT</th><th align="left">DESC</th><th align="right">SUB</th></tr>
+        </thead>
+        <tbody>
+            {% for d in detalles %}
+            <tr><td>{% if d|length > 3 and d[3] %}{{ d[3] }}{% else %}{{ d[1] }}{% endif %}</td><td>{{ d[0] }}</td><td align="right">${{ "{:,.2f}".format(d[1] * d[2]) }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="linea"></div>
+    <div class="total-container">
+        {% set total_num = venta[2] | float %}
+        {% if venta|length > 9 and venta[9] %}<p class="text-center">Pago: {{ venta[9] }}</p>{% endif %}
+        {% set gravadas = total_num / 1.13 %}
+        {% set iva = total_num - gravadas %}
+        <div class="total-row"><span>GRAVADAS:</span><span>${{ "{:,.2f}".format(gravadas) }}</span></div>
+        <div class="total-row"><span>IVA (13%):</span><span>${{ "{:,.2f}".format(iva) }}</span></div>
+        <div class="total-row bold"><span>TOTAL:</span><span>${{ "{:,.2f}".format(total_num) }}</span></div>
+    </div>
+    <div class="text-center" style="margin-top: 10px;">
+        <p>¡GRACIAS POR SU COMPRA!</p>
+    </div>
+    {% endfor %}
+    <div class="text-center no-print" style="margin-top: 12px;"><a href="/ventas_pos">Volver a Ventas</a></div>
+</body>
+</html>

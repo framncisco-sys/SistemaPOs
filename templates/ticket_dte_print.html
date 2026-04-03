@@ -1,0 +1,81 @@
+<!-- Programador: Oscar Amaya Romero -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    {% set tcomp = (venta[4] if venta|length > 4 else 'TICKET')|string|trim|upper %}
+    <title>{% if tcomp == 'CREDITO_FISCAL' %}CCF{% else %}FCF{% endif %} #{{ venta[0] }} — Ticket</title>
+    <style>
+        body { font-family: Arial, sans-serif; width: 80mm; margin: 0 auto; padding: 8px; font-size: 10px; }
+        .text-center { text-align: center; }
+        .bold { font-weight: bold; }
+        .linea { border-top: 1px dashed #000; margin: 4px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 9px; }
+        .total-row { display: flex; justify-content: space-between; padding: 1px 0; }
+        .copia-etiqueta { font-size: 9px; margin-bottom: 2px; font-weight: bold; }
+        .dte-box { font-size: 8px; font-family: monospace; word-break: break-all; margin: 4px 0; }
+        .qr-box { text-align: center; margin: 4px 0; }
+        .qr-box img { max-width: 64px; max-height: 64px; }
+        @media print { body { width: 80mm; } .no-print { display: none; } .copia-separador { page-break-before: always; } }
+    </style>
+</head>
+<body onload="window.print()">
+    {% for i in range(copias|default(1)) %}
+    {% if i > 0 %}<div class="copia-separador"></div>{% endif %}
+    {% if (copias|default(1)) > 1 %}<div class="text-center copia-etiqueta">{% if i == 0 %}— COPIA CLIENTE —{% else %}— COPIA ESTABLECIMIENTO —{% endif %}</div>{% endif %}
+    <div class="text-center">
+        <h3 class="bold" style="font-size:11px;">{{ empresa[1] if empresa else 'Empresa' }}</h3>
+        <p>NIT: {{ (empresa[2] if empresa else '') or '—' }} | NRC: {{ (empresa[3] if empresa else '') or '—' }}</p>
+        <p>{{ (empresa[5] if empresa else '') or '' }}</p>
+        <div class="linea"></div>
+        <p class="bold">{% if tcomp == 'CREDITO_FISCAL' %}COMPROBANTE CRÉDITO FISCAL{% else %}FACTURA CONSUMIDOR FINAL{% endif %}</p>
+        <p>#{{ venta[0] }} — {{ venta[1] }}</p>
+        {% if estado_dte in ('CONTINGENCIA', 'PENDIENTE_TRANSMISION') %}
+        <div style="background:#fff3cd;border:2px solid #856404;padding:4px;margin:4px 0;text-align:center;font-weight:bold;font-size:9px;">
+            ⚠ DOCUMENTO EMITIDO EN CONTINGENCIA
+        </div>
+        {% endif %}
+    </div>
+    <div class="dte-box">
+        <div><strong>Cod. Gen:</strong> {{ codigo_generacion|default('—') }}</div>
+        <div><strong>Núm. Control:</strong> {{ numero_control|default('—') }}</div>
+        <div><strong>Sello:</strong> {{ sello_recepcion_texto|default('—') }}</div>
+    </div>
+    {% if qr_base64 %}
+    <div class="qr-box">
+        <img src="{{ qr_base64 }}" alt="QR DTE">
+    </div>
+    {% endif %}
+    <div class="linea"></div>
+    <p class="bold">Cliente: {{ receptor.nombre|default('Consumidor Final') }}</p>
+    {% if receptor.documento %}<p>Doc: {{ receptor.tipo_documento|default('NIT') }} {{ receptor.documento }}</p>{% endif %}
+    <table>
+        <thead>
+            <tr><th align="left">CANT</th><th align="left">DESC</th><th align="right">SUB</th></tr>
+        </thead>
+        <tbody>
+            {% for d in detalles %}
+            <tr><td>{% if d|length > 3 and d[3] %}{{ d[3] }}{% else %}{{ d[1] }}{% endif %}</td><td>{{ d[0][:20] }}{% if d[0]|length > 20 %}...{% endif %}</td><td align="right">${{ "{:,.2f}".format(d[1] * d[2]) }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="linea"></div>
+    <div class="total-container">
+        {% set total_num = venta[2] | float %}
+        {% set gravadas = (total_bruto|default(total_num)|float) / 1.13 %}
+        {% set iva = total_num - (total_num / 1.13) %}
+        {% set ret_iva = retencion_iva|default(0)|float %}
+        {% set total_pag = total_a_pagar|default(total_num)|float %}
+        {% if venta|length > 9 and venta[9] %}<p class="text-center">Pago: {{ venta[9] }}</p>{% endif %}
+        <div class="total-row"><span>GRAVADAS:</span><span>${{ "{:,.2f}".format(total_num / 1.13) }}</span></div>
+        <div class="total-row"><span>IVA (13%):</span><span>${{ "{:,.2f}".format(iva) }}</span></div>
+        {% if ret_iva > 0 %}<div class="total-row"><span>Ret. IVA (1%):</span><span>-${{ "{:,.2f}".format(ret_iva) }}</span></div>{% endif %}
+        <div class="total-row bold"><span>TOTAL A PAGAR:</span><span>${{ "{:,.2f}".format(total_pag) }}</span></div>
+    </div>
+    <div class="text-center" style="margin-top: 8px;">
+        <p>¡GRACIAS POR SU COMPRA!</p>
+    </div>
+    {% endfor %}
+    <div class="text-center no-print" style="margin-top: 12px;"><a href="/ventas_pos">Volver a Ventas</a></div>
+</body>
+</html>
